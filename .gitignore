@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Datasets stay out of git (shared separately, see detection/data/README.md)
+detection/data/*
+!detection/data/README.md
+
+# Ultralytics training output; selected metrics and plots are copied to results/
+runs/
+*.cache
+
+# Pretrained weights Ultralytics downloads into the working folder
+/yolo*.pt
+/detection/yolo*.pt
+
+# Large media
+*.mp4
+*.avi
+*.mov
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

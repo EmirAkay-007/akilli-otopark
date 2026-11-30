@@ -1,0 +1,5 @@
+# PyTorch is installed on its own first, so its CUDA build matches the GPU driver (see README).
+# Exact versions are pinned once the environment is set up and tested.
+
+# Detection
+ultralytics
