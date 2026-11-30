@@ -1,0 +1,7 @@
+model,subset,images,precision,recall,f1,mAP50,mAP50_95,gpu_preprocess_ms,gpu_inference_ms,gpu_postprocess_ms,gpu_total_ms,cpu_preprocess_ms,cpu_inference_ms,cpu_postprocess_ms,cpu_total_ms,params_M,GFLOPs
+yolo26n,all,372,0.9537,0.9402,0.9469,0.9803,0.844,0.31,2.73,0.43,3.46,0.48,27.54,0.37,28.39,2.39,5.4
+yolo26n,plakatanima,206,0.9894,0.9587,0.9738,0.984,0.8563,,,,,,,,,2.39,5.4
+yolo26n,trplaka,166,0.9384,0.916,0.9271,0.9762,0.8365,,,,,,,,,2.39,5.4
+yolo11n,all,372,0.9732,0.9302,0.9512,0.9814,0.838,0.3,2.35,0.42,3.07,0.74,30.69,0.38,31.81,2.6,6.4
+yolo11n,plakatanima,206,0.9952,0.9541,0.9742,0.9868,0.8566,,,,,,,,,2.6,6.4
+yolo11n,trplaka,166,0.9527,0.912,0.9319,0.9835,0.8228,,,,,,,,,2.6,6.4
