@@ -13,6 +13,9 @@ train/valid/test folders). For every source the script:
   Photos are moved as groups: Roboflow names variants of one photo <original>.rf.<hash>
 - drops val / test images that look the same as a training image (difference hash),
   so a photo published in two datasets cannot be scored as unseen
+- shrinks photos whose longer side is above --max-side (default 640, the training
+  size). YOLO would shrink them to that size anyway; doing it once here keeps the
+  training cache small and the epochs fast. The full-size originals stay in raw/
 
 Output: detection/data/plates/{train,val,test}/{images,labels}, its data.yaml,
 results/dataset_summary.csv and, with --preview, results/dataset_preview.jpg.
@@ -166,22 +169,32 @@ def drop_duplicates(items, max_bits):
     return kept, dropped
 
 
-def write_dataset(items):
+def write_dataset(items, max_side):
     if OUT.exists():
         shutil.rmtree(OUT)
     for split in ("train", "val", "test"):
         (OUT / split / "images").mkdir(parents=True)
         (OUT / split / "labels").mkdir(parents=True)
+    resized = 0
     for it in items:
         name = f"{it['source']}__{it['image'].name}"
         dst = OUT / it["split"] / "images" / name
-        try:
-            os.link(it["image"], dst)
-        except OSError:
-            shutil.copy2(it["image"], dst)
+        with Image.open(it["image"]) as im:
+            if max_side and max(im.size) > max_side:
+                im = im.convert("RGB")
+                im.thumbnail((max_side, max_side), Image.LANCZOS)
+                im.save(dst.with_suffix(".jpg"), quality=95)
+                resized += 1
+                dst = None
+        if dst is not None:
+            try:
+                os.link(it["image"], dst)
+            except OSError:
+                shutil.copy2(it["image"], dst)
         lines = [f"0 {x:.6f} {y:.6f} {w:.6f} {h:.6f}" for x, y, w, h in it["boxes"]]
         (OUT / it["split"] / "labels" / (Path(name).stem + ".txt")).write_text(
             "\n".join(lines) + ("\n" if lines else ""))
+    print(f"  {resized} images shrunk to {max_side} px on the longer side" if max_side else "  images kept at full size")
     (OUT / "data.yaml").write_text(yaml.safe_dump({
         "path": str(OUT),
         "train": "train/images",
@@ -245,6 +258,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--sources", nargs="*", help="folders in detection/data/raw (default: all)")
     ap.add_argument("--max-bits", type=int, default=3, help="hash distance treated as the same photo")
+    ap.add_argument("--max-side", type=int, default=640,
+                    help="shrink photos whose longer side is above this (0 keeps full size)")
     ap.add_argument("--preview", type=int, default=0, help="save this many labelled val images to results/")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -260,7 +275,7 @@ def main():
     print("Removing val/test images already seen in train")
     items, dropped = drop_duplicates(items, args.max_bits)
     print(f"Writing {OUT}")
-    write_dataset(items)
+    write_dataset(items, args.max_side)
     write_summary(items, dropped)
     if args.preview:
         write_preview(items, args.preview, rng)
