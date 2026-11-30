@@ -4,3 +4,6 @@
 torch==2.15.0
 torchvision==0.29.2
 ultralytics==8.4.222
+
+# Data preparation
+PyYAML==6.0.4

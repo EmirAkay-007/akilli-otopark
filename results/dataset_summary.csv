@@ -1,0 +1,10 @@
+source,split,images,boxes,background_images,dropped_duplicates
+plakatanima,test,206,218,0,2
+plakatanima,train,4857,5105,19,0
+plakatanima,val,414,430,1,5
+trplaka,test,166,250,0,9
+trplaka,train,3150,5811,1,0
+trplaka,val,167,238,0,8
+TOTAL,train,8007,10916,20,0
+TOTAL,val,581,668,1,13
+TOTAL,test,372,468,0,11
