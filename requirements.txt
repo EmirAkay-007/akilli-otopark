@@ -1,5 +1,6 @@
-# PyTorch is installed on its own first, so its CUDA build matches the GPU driver (see README).
-# Exact versions are pinned once the environment is set up and tested.
+# Tested on Ubuntu 24.04, Python 3.12, NVIDIA driver 580 (the PyTorch wheel brings CUDA 13.2)
 
 # Detection
-ultralytics
+torch==2.15.0
+torchvision==0.29.2
+ultralytics==8.4.222

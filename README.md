@@ -53,3 +53,17 @@ Streamlit dashboard
 - Plate detection: open Turkish licence plate datasets from Roboflow Universe (CC BY 4.0)
 - Occupancy forecast: [Parking Birmingham](https://archive.ics.uci.edu/dataset/482/parking+birmingham), UCI Machine Learning Repository
 - Real-world check: a small set of photos taken in Erzurum
+
+## Setup
+
+Tested on Ubuntu 24.04 with Python 3.12 and an NVIDIA RTX 4060 Laptop GPU (driver 580).
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+- On Linux the PyTorch wheel from PyPI ships its own CUDA libraries, so only the NVIDIA driver is needed.
+- If ROS 2 is sourced in the shell, run `unset PYTHONPATH` before activating the environment.
+- On Windows, install `torch` and `torchvision` from the PyTorch index first; the default Windows wheel runs on CPU only.
