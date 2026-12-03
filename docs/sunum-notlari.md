@@ -82,6 +82,34 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Ölçüm]** Araç Tkinter ile yazıldı: denediğimiz OpenCV 5.1.0 penceresi Türkçe klavyedeki "İ" tuşunu "0" olarak okudu, etiketlere fark edilmeden yanlış karakter girerdi.
 - **[Ölçüm]** Gizlilik: plaka metinleri (`ocr/data/`) public repoya konmadı; teslim paketine girecek.
 
+## 7. OCR karşılaştırması
+
+- **[Ölçüm]** Yöntem: ayarlar val bölmesinin elle etiketlenen 204 okunabilir plakasında seçildi (`ocr/tune_ocr.py`, 96 ayar). Test bölmesinin 231 plakası seçilen ayarlarla **bir kez** ölçüldü (`ocr/evaluate_ocr.py`). Seçim kuralı taramadan önce kondu: en çok doğru plaka, eşitlikte daha az yanlış plaka.
+- **[Ölçüm]** İlk tur (val): iki genel amaçlı motor en iyi ayarla bile plakaların ~%19'unu okudu. Kırpmalara bakınca üç neden görüldü:
+  - Plakalar açılı çekilmiş: eğik plakanın kutusu uzuyor, 204 plakanın 51'i yanlışlıkla iki satırlı sanıldı.
+  - Çerçevedeki bayi yazıları (web adresi, bayi adı) ve mavi şeritteki "TR" okunup plakaya ekleniyor.
+  - Küçük plakalar (90-120 px) bulanık.
+- **[Ölçüm]** Önlemler: eğiklik düzeltme (projeksiyon profili, ±20°) ve küçük yazı filtresi (en büyük yazının %60'ından küçükler atılır). Val'de %19 → %27; daha fazlası ayarla gelmedi.
+- **[Ölçüm]** Hata analizi (val, EasyOCR): 204 plakanın 80'inde eksik karakter, 55'inde aynı uzunlukta farklı karakter. Sık karıştırmalar 0→D, 6→5, 7→Z, 3→B. Genel amaçlı modeller Türk plaka yazı tipini tanımıyor; bu ön işlemeyle düzelmez.
+- **[Kaynak]** Üçüncü model fast-plate-ocr: yalnızca plakalarla eğitilmiş, 65+ ülke, MIT lisansı. Yazarın ülke bazlı sonuçlarında Türkiye plaka doğruluğu %94,8 [4].
+- **[Ölçüm]** Test sonuçları (231 plaka; `results/ocr/test_metrics.csv`):
+
+| | EasyOCR | Tesseract | fast-plate-ocr |
+|---|---|---|---|
+| Tam eşleşme, kurallardan önce | %18,6 | %10,8 | **%94,4** |
+| Tam eşleşme, kurallardan sonra | %24,7 | %21,6 | **%94,4** |
+| CER, kurallardan önce / sonra | 0,363 / 0,353 | 0,485 / 0,466 | **0,008 / 0,008** |
+| Güven ≥ 0,7: doğru / yanlış / onaya | %17,7 / %4,3 / %77,9 | %3,9 / %1,7 / %94,4 | **%92,6 / %3,9 / %3,5** |
+| ms/plaka (medyan) | 9,8 (GPU) | 67,7 (CPU) | **7,4 (CPU)** |
+
+- **[Ölçüm]** Plaka genişliğine göre tam eşleşme (fast-plate-ocr): 100 px altı %77,8 (36 plaka), 100-150 px %95,5, 150-250 px %98,5, 250 px üstü %98,4. Zorlanılan yer uzak/küçük plakalar; otopark kamerası plakaya 2-5 m'den bakar.
+- **[Ölçüm]** Val %93,6 → test %94,4: ayar seçimi val'e aşırı uymamış.
+- **[Ölçüm]** Plaka kuralları genel amaçlı motorlara yarıyor (+6 ve +11 puan: "TR" ve çerçeve parçalarını atıyor, O/0 gibi karışıklıkları düzeltiyor). Plaka modelinin çıktısı zaten biçime uygun, kurallar bir şey eklemiyor; yine de geçersiz okumayı veritabanına sokmayan güvenlik katmanı olarak kalıyor.
+- **[Ölçüm]** Güvenlik ayarları (val): kurallarda en fazla 1 düzeltme (2 düzeltme doğruyu artırmadan yanlışı artırdı); güveni 0,7'nin altındaki okuma manuel onaya gider. Yanlış plaka başkasının kaydını açar, onaya düşen plaka görevliye birkaç saniyelik iş çıkarır.
+- **[Ölçüm]** Hız: Tesseract'ın süresinin büyük kısmı her plakada yeni süreç başlatmak (pytesseract böyle çalışır). fast-plate-ocr CPU'da bile GPU'daki EasyOCR'dan hızlı; GPU'suz bilgisayarda da çalışır.
+- **[Ölçüm]** Mühendislik notu: Tesseract 5'e izinli karakter listesi boşluksuz verilince kelimeleri birleştirip güveni hep 0 döndürüyor; listeye boşluk eklenince düzeldi.
+- **[Doğrulanacak]** fast-plate-ocr'ın eğitim verisi açık kaynaklardan toplanmış; bizim Roboflow setlerimizi içerip içermediği bilinmiyor. İçeriyorsa test sonucu iyimserdir. Güncel ilan görüntüleriyle yapılacak gerçek dünya testi bunu kontrol edecek.
+
 ---
 
 ## Kaynaklar
@@ -89,3 +117,4 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 1. Jocher ve ark., *Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models*, arXiv:2606.03748 (2026). https://arxiv.org/abs/2606.03748
 2. *Ultralytics YOLO Evolution: An Overview of YOLO26, YOLO11, YOLOv8, and YOLOv5*, arXiv:2510.09653. https://arxiv.org/abs/2510.09653
 3. *YOLO26: Key Architectural Enhancements and Performance Benchmarking for Real-Time Object Detection*, arXiv:2509.25164. https://arxiv.org/abs/2509.25164
+4. ankandrew, *fast-plate-ocr: Fast & Lightweight License Plate OCR* (sürüm 1.1.0, MIT). https://github.com/ankandrew/fast-plate-ocr

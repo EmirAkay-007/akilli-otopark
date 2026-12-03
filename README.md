@@ -34,7 +34,7 @@ Streamlit dashboard
 | Stage | Model A | Model B | Metrics |
 |---|---|---|---|
 | Plate detection | YOLO26n | YOLO11n | mAP50, mAP50-95, precision, recall, ms/image |
-| Character reading | EasyOCR | Tesseract | exact plate match, CER, ms/plate |
+| Character reading | EasyOCR, Tesseract (general-purpose) | fast-plate-ocr (trained on licence plates) | exact plate match, CER, ms/plate |
 | Occupancy forecast | SARIMA | XGBoost | MAE, RMSE, MAPE |
 
 ## Repository layout
@@ -59,11 +59,14 @@ Streamlit dashboard
 Tested on Ubuntu 24.04 with Python 3.12 and an NVIDIA RTX 4060 Laptop GPU (driver 580).
 
 ```bash
+sudo apt install tesseract-ocr        # Tesseract 5.3.4 on Ubuntu 24.04
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install --no-deps -r requirements-nodeps.txt
 ```
 
 - On Linux the PyTorch wheel from PyPI ships its own CUDA libraries, so only the NVIDIA driver is needed.
 - If ROS 2 is sourced in the shell, run `unset PYTHONPATH` before activating the environment.
+- EasyOCR and fast-plate-ocr download their models on first use (`~/.EasyOCR/`, `~/.cache/fast-plate-ocr/`).
 - On Windows, install `torch` and `torchvision` from the PyTorch index first; the default Windows wheel runs on CPU only.
