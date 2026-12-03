@@ -30,3 +30,6 @@ Thumbs.db
 
 # Preview with readable plates and third-party watermarks; kept local for the slides
 results/dataset_preview.jpg
+
+# Typed plate texts: personal data, shipped with the submission instead of the public repo
+ocr/data/

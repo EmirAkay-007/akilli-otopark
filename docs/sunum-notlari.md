@@ -19,7 +19,7 @@ Proje boyunca slayta girebilecek bulgular. Her adımda güncellenir ve ilgili ko
 - **[Ölçüm]** tr-plaka-recognition'ın test bölmesi sadece 5 görüntüydü; valid ile birleştirilip fotoğraf grupları bazında ikiye bölündü (175/175).
 - **[Ölçüm]** Gizlilik: görüntülerin bir kısmında arabam.com filigranı ve okunabilir plakalar var; önizleme görseli public repoya konmadı.
 - **[Ölçüm]** Mühendislik kararı: görüntüler veri hazırlarken bir kez 640 piksele indirildi. YOLO `imgsz=640` ile zaten bu boyuta indiriyor, yani model aynı veriyi görüyor; ama disk önbelleği ~69 GB'tan ~1 GB'a, epoch süresi 73 sn'den 47 sn'ye düştü.
-- **[Ölçüm]** tr-plaka-recognition dosya adlarının bir kısmı plakanın kendisi (ör. `06bar467` = 06 BAR 467). OCR testi için doğru cevap kaynağı olabilir.
+- **[Ölçüm]** tr-plaka-recognition'da 3.500 dosyanın yalnızca 8'inin adı plakanın kendisi (ör. `06bar467`), hepsi train bölmesinde. OCR testi için doğru cevap kaynağı olamadı; test plakaları elle etiketlendi (bölüm 6).
 
 ## 2. Eğitim
 
@@ -70,6 +70,17 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 
 - **[Ölçüm]** Veri setindeki bir araçta plakanın üstünde isim yazılı bir çerçeve var. YOLO yalnızca plaka kutusunu kırptığı için OCR bu yazıyı görmeyecek: "neden önce YOLO, sonra OCR?" sorusunun somut cevabı.
 - **[Ölçüm]** Turkish Number Plates'te yabancı (ör. Hindistan formatı) plakalar var: tespit eğitimi için faydalı, ama OCR testinde kullanılmayacak.
+
+## 6. OCR test seti (doğru cevaplar)
+
+- **[Ölçüm]** tr-plaka-recognition'ın test bölmesindeki plakalar elle etiketlendi: 166 fotoğraf, 250 plaka. **231 okunabilir, 19 okunamaz** (insan da okuyamadı; OCR puanına girmez, sayısı raporlanır).
+- **[Ölçüm]** Neden test bölmesi: aynı etiketler hem OCR'ı tek başına (etiket kutusundan kırpılan plaka) hem tüm hattı (YOLO26n'in bulduğu kutu) ölçmeye yarıyor. YOLO bu fotoğrafları eğitimde hiç görmedi.
+- **[Ölçüm]** Neden tam çözünürlük: eğitim seti 640 piksele küçültülmüştü. OCR her pikseli istediği için kırpmalar `raw/` içindeki orijinal fotoğraftan yapılıyor (etiketler normalize olduğu için her çözünürlüğe uyuyor).
+- **[Ölçüm]** Plaka genişliği (tam çözünürlük, 250 plaka): medyan 159 px; 60 px altı 3, 60-100 px 49, 100-150 px 68, 150-250 px 68, 250 px üstü 62. OCR sonuçları bu gruplara göre de raporlanacak ("OCR hangi boyutta zorlanıyor?").
+- **[Ölçüm]** Yanlılık önlemi: metinler sıfırdan yazıldı, OCR çıktısıyla ön doldurulmadı. İnsan önüne konan öneriyi onaylamaya meyillidir; ön dolduran motor kayırılmış olurdu.
+- **[Ölçüm]** Yazım hatası önlemi: etiketleme aracı her yanıtı Türk plaka biçimine göre anında denetledi; biçime uymayan yanıt ancak ikinci onayla kaydedildi.
+- **[Ölçüm]** Araç Tkinter ile yazıldı: denediğimiz OpenCV 5.1.0 penceresi Türkçe klavyedeki "İ" tuşunu "0" olarak okudu, etiketlere fark edilmeden yanlış karakter girerdi.
+- **[Ölçüm]** Gizlilik: plaka metinleri (`ocr/data/`) public repoya konmadı; teslim paketine girecek.
 
 ---
 
