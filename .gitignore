@@ -33,3 +33,6 @@ results/dataset_preview.jpg
 
 # Typed plate texts: personal data, shipped with the submission instead of the public repo
 ocr/data/
+
+# Occupancy data downloaded by hand (UCI Parking Birmingham, see the README)
+forecast/data/

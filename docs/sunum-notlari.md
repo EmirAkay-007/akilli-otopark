@@ -129,6 +129,27 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Doğrulanacak]** Onay kuyruğu yükü: 166 fotoğrafta 70 gereksiz onay (~0,4/fotoğraf). Arayüzde "YOLO güveni < 0,4 ve geçerli plaka yok" kutular kuyruğa alınmayacak; bu kuralın kaçırdığı plaka val'de ölçülecek.
 - **[Ölçüm]** Hız: fotoğraf başına medyan 40-58 ms (iki çalıştırma; YOLO GPU'da 19-25 ms, kalanı CPU'da OCR). Fark arka plandaki yükten; saniyede ~17-25 fotoğraf.
 
+## 9. Doluluk verisi (zaman serisi)
+
+- **[Kaynak]** UCI Parking Birmingham [5]: Birmingham'da NCP'nin işlettiği otoparkların doluluğu, 4 Ekim - 19 Aralık 2016. 35.717 ölçüm, 4 sütun: otopark kodu, kapasite, doluluk (araç sayısı), zaman. UCI'deki lisansı CC BY 4.0; ham veri Birmingham Belediyesi'nin UK Open Government Licence ile yayımladığı veriden geliyor.
+- **[Ölçüm]** Neden açık veri: kendi sistemimizin birkaç günde biriktireceği giriş-çıkış kaydı bir tahmin modeli eğitmeye yetmez. Tahmin modülü bu veriyle eğitiliyor; sistemin kendi doluluk kaydı aynı veritabanına yazılıyor.
+- **[Ölçüm]** İndirilen dosya: 1.479.909 bayt, sha256 `f1e28b9c697769a1...`, 35.717 satır, okunamayan satır yok. 30 otopark; her otoparkın kapasitesi dönem boyunca sabit (220 ile 4.675 arası).
+- **[Ölçüm]** Takvim: 77 günlük aralığın 73 gününde veri var; 20-21 Ekim ve 3-4 Aralık'ta hiçbir otoparkta ölçüm yok. Ölçümler yaklaşık yarım saatte bir, 07:30 ile 16:34 arasında; zamanlar tam yarım saate oturmuyor (ör. 07:59:42, 08:25:42), modelde en yakın yarım saate yuvarlanacak.
+- **[Ölçüm]** Otopark-gün başına tekil ölçüm (normali 18): 1.766 otopark-günde 18, 222'sinde 14-17.
+- **[Ölçüm]** Kalite sorunları:
+  - 160 (otopark, zaman) çifti tekrar ediyor: 216 fazla satır, hepsi birebir aynı.
+  - 373 ölçümde doluluk kapasiteyi aşıyor; 240'ı tek otoparkta (BHMBCCTHL01), en fazla %104.
+  - 12 negatif ve 10 sıfır ölçüm NIA North'ta. Diğer 7 sıfırın 5'i BHMBRCBRG01'de sabah 0 → 30 → 60 diye artıyor (gerçek boş otopark gibi).
+  - İki kısa ömürlü otopark: BHMBRTARC01 yalnızca 13-18 Aralık (88 ölçüm); NIA North 16 Ekim - 30 Kasım arasında 9 gün (162 ölçüm, en fazla %31 dolu).
+- **[Ölçüm]** Veritabanına aktarım (`database/import_birmingham.py`): satırlar ham haliyle `doluluk_verisi` tablosuna yazıldı. UNIQUE(otopark_kodu, zaman) birebir tekrarları attı: 35.501 satır. Tekrar çalıştırınca bir şey eklemiyor.
+- **[Ölçüm]** Mühendislik kararı: temizleme veritabanında değil model kodunda. Ham veri korunuyor, temizleme kuralları tek yerde görünüyor ve değiştirilebiliyor. Aktarım INSERT IGNORE yerine ON DUPLICATE KEY ile yapıldı: IGNORE tekrar eden satırın yanında her hatayı (ör. sütuna sığmayan değer) uyarıya çevirip sessizce geçerdi.
+- **[Ölçüm]** Günlük örüntü (örnek SQL, 30 otoparkın ham verisi, saate göre ortalama doluluk oranı): 08:00'de %25,5, 11:00'de %54,6, 13:00-14:00'te %60,6-60,7, 16:00'da %50,2. Her gün aynı saatlerde dolup boşalma, modellerdeki günlük mevsimselliğin gerekçesi.
+- **[Ölçüm]** Temizleme kuralları, model sonuçlarına bakmadan kondu (tahmin kodunda uygulanacak):
+  - Hem eğitim hem test döneminde (son 2 hafta, 6-19 Aralık) verisi olan otoparklar modele girer. BHMBRTARC01'in eğitimde, NIA North'un testte verisi yok; ikisi dışarıda kalır.
+  - Kapasiteyi aşan değerler olduğu gibi bırakılır (%104'e kadar gerçekte olabilir; kırpmak tahmin edilen değeri değiştirir). Sıfırlar bırakılır.
+  - Zamanlar en yakın yarım saate yuvarlanır; 07:30 dilimi (21 ölçüm) atılır; aynı dilime birden fazla ölçüm düşerse dilim ortasına en yakını alınır.
+  - Eksik dilimler doldurulmaz; metrikler yalnızca gerçek ölçümü olan dilimlerde hesaplanır.
+
 ---
 
 ## Kaynaklar
@@ -137,3 +158,4 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 2. *Ultralytics YOLO Evolution: An Overview of YOLO26, YOLO11, YOLOv8, and YOLOv5*, arXiv:2510.09653. https://arxiv.org/abs/2510.09653
 3. *YOLO26: Key Architectural Enhancements and Performance Benchmarking for Real-Time Object Detection*, arXiv:2509.25164. https://arxiv.org/abs/2509.25164
 4. ankandrew, *fast-plate-ocr: Fast & Lightweight License Plate OCR* (sürüm 1.1.0, MIT). https://github.com/ankandrew/fast-plate-ocr
+5. Stolfi, D., *Parking Birmingham* [veri seti], UCI Machine Learning Repository (2017), CC BY 4.0. https://doi.org/10.24432/C51K5Z

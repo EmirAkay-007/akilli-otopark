@@ -70,3 +70,14 @@ pip install --no-deps -r requirements-nodeps.txt
 - If ROS 2 is sourced in the shell, run `unset PYTHONPATH` before activating the environment.
 - EasyOCR and fast-plate-ocr download their models on first use (`~/.EasyOCR/`, `~/.cache/fast-plate-ocr/`).
 - On Windows, install `torch` and `torchvision` from the PyTorch index first; the default Windows wheel runs on CPU only.
+
+### Occupancy data
+
+The forecasting data is downloaded by hand and kept out of git. The import loads the rows as they are into the `doluluk_verisi` table (MySQL settings in `.env`); running it again adds nothing new.
+
+```bash
+mkdir -p forecast/data
+curl -fL -o forecast/data/parking_birmingham.zip "https://archive.ics.uci.edu/static/public/482/parking+birmingham.zip"
+python -m zipfile -e forecast/data/parking_birmingham.zip forecast/data/
+python database/import_birmingham.py
+```
