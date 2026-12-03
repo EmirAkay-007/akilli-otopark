@@ -1,0 +1,13 @@
+task,model_name,metric,value,dataset_split,run_ts
+e2e,yolo26n+plateocr,plates,231,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,correct,0.9004,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,wrong,0.0433,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,review,0.039,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,missed,0.0173,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,false_detections,73,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,false_detections_ok,3,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,false_duplicates,0,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,false_elsewhere,73,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,photos,166,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,ms_photo_median,58.3227,test,2026-12-03T17:45:45
+e2e,yolo26n+plateocr,ms_detection_median,25.1661,test,2026-12-03T17:45:45

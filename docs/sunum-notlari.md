@@ -110,6 +110,25 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Ölçüm]** Mühendislik notu: Tesseract 5'e izinli karakter listesi boşluksuz verilince kelimeleri birleştirip güveni hep 0 döndürüyor; listeye boşluk eklenince düzeldi.
 - **[Doğrulanacak]** fast-plate-ocr'ın eğitim verisi açık kaynaklardan toplanmış; bizim Roboflow setlerimizi içerip içermediği bilinmiyor. İçeriyorsa test sonucu iyimserdir. Güncel ilan görüntüleriyle yapılacak gerçek dünya testi bunu kontrol edecek.
 
+## 8. Uçtan uca test (YOLO26n + fast-plate-ocr + kurallar)
+
+- **[Ölçüm]** Aynı 166 test fotoğrafı ve 231 okunabilir plaka; plaka bu kez YOLO26n'in kutusundan kırpıldı (`ocr/pipeline.py`, `ocr/evaluate_e2e.py`, `results/e2e/test_metrics.csv`). Kutu-etiket eşleşmesi IoU >= 0,3 (plakalar üst üste binmez; biraz kayık ama doğru okunan kutu kaçırıldı sayılmasın diye).
+
+| | Sadece OCR (etiket kutusu) | Tüm hat (YOLO kutusu) |
+|---|---|---|
+| Doğru plaka, kayıt açılır | %92,6 | **%90,0** (208) |
+| Yanlış plaka | %3,9 | %4,3 (10) |
+| Manuel onaya | %3,5 | %3,9 (9) |
+| YOLO kaçırdı | - | %1,7 (4) |
+
+- **[Ölçüm]** YOLO'nun bedeli ~2,6 puan: çoğu kaçırılan 4 plaka, gerisi kutunun etiketten biraz farklı olması.
+- **[Ölçüm]** 73 kutu hiçbir etiketli plakaya denk gelmedi; mükerrer kutu 0. Yalnızca 3'ü geçerli plaka olarak geçti ve üçü de etiketlenmemiş gerçek arka plan plakası çıktı (kırpmalara bakıldı).
+- **[Ölçüm]** Kalan 70 kutu manuel onaya düştü, kayıt açmadı. YOLO güven çeyrekleri 0,40 / 0,57 / 0,69. Düşük güvenli olanların örneklerine bakıldı: plaka parçaları (etiketli plakanın bir kısmı, IoU < 0,3), uzak ve bulanık küçük plakalar, plakaya benzeyen koyu şeritler (ızgara, tampon).
+- **[Ölçüm]** Sonuç: test etiketleri arka plandaki bazı plakaları içermiyor; tespit testindeki precision (0,954) bu yüzden gerçekte daha yüksek olabilir.
+- **[Ölçüm]** Katmanlı güvenlik: YOLO'nun bulduğu her kutu kayıt açmıyor; OCR + plaka kuralları + güven eşiği 73 kutudan 70'ini durdurdu.
+- **[Doğrulanacak]** Onay kuyruğu yükü: 166 fotoğrafta 70 gereksiz onay (~0,4/fotoğraf). Arayüzde "YOLO güveni < 0,4 ve geçerli plaka yok" kutular kuyruğa alınmayacak; bu kuralın kaçırdığı plaka val'de ölçülecek.
+- **[Ölçüm]** Hız: fotoğraf başına medyan 40-58 ms (iki çalıştırma; YOLO GPU'da 19-25 ms, kalanı CPU'da OCR). Fark arka plandaki yükten; saniyede ~17-25 fotoğraf.
+
 ---
 
 ## Kaynaklar
