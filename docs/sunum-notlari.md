@@ -150,6 +150,44 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
   - Zamanlar en yakın yarım saate yuvarlanır; 07:30 dilimi (21 ölçüm) atılır; aynı dilime birden fazla ölçüm düşerse dilim ortasına en yakını alınır.
   - Eksik dilimler doldurulmaz; metrikler yalnızca gerçek ölçümü olan dilimlerde hesaplanır.
 
+## 10. Doluluk tahmini: naif, SARIMA, XGBoost (`results/forecast/`)
+
+- **[Ölçüm]** Görev: her akşam, ertesi günün 18 yarım saatlik dilimi (08:00-16:30) için doluluk oranı tahmini. 28 otopark (bölüm 9'daki kuralla). Hata, doluluk oranının yüzde puanı cinsinden; yalnızca gerçekten ölçülmüş dilimlerde.
+- **[Ölçüm]** Bölme zamana göre: eğitim 4 Eki - 21 Kas, doğrulama 22 Kas - 5 Ara, test 6-19 Ara. Ayarlar doğrulamada seçildi (kural önceden: en düşük MAE, eşitlikte daha basit olan); seçilen ayarlarla 4 Eki - 5 Ara'da yeniden eğitilip test bir kez ölçüldü. Rastgele bölme, modelin geleceği görmesine yol açardı.
+- **[Kaynak]** Yöntemler: SARIMA, Box-Jenkins ARIMA ailesinin mevsimsel sürümü [6]; XGBoost, gradyan artırmalı karar ağaçları [7]; SHAP, Shapley değerine dayanan açıklama yöntemi [8].
+- **[Ölçüm]** Modeller:
+  - Naif: dünün aynı dilimi (dün ölçüm yoksa son 7 günün en yakını). Kıyas noktası.
+  - SARIMA: her otoparka ayrı model, mevsim 18 dilim (1 gün). 4 yapı x hafta sonu bayrağı var/yok = 8 aday, 224 fit. Seçilen: `SARIMA(1,0,0)(1,1,1,18)+hafta sonu`.
+  - XGBoost: tüm otoparklara tek model; öznitelikler: dilim, haftanın günü, dünün aynı dilimi, geçen haftanın aynı dilimi, dünün ortalaması, kapasite (hepsi bir önceki akşam bilinen bilgiler). 12 ayar (derinlik 3/5/7 x ağaç 200/500 x öğrenme hızı 0,05/0,1). Seçilen: derinlik 7, 200 ağaç, öğrenme hızı 0,05.
+- **[Ölçüm]** Doğrulama (5.890 hücre), MAE / RMSE / MAPE:
+
+  | Model | MAE | RMSE | MAPE |
+  |---|---|---|---|
+  | Naif | 8,39 | 14,48 | %21,0 |
+  | SARIMA | 8,60 | 12,27 | %27,2 |
+  | XGBoost | **5,13** | **7,54** | **%12,6** |
+
+- **[Ölçüm]** **Test (6.635 hücre):**
+
+  | Model | MAE | RMSE | MAPE |
+  |---|---|---|---|
+  | Naif | 9,45 | 15,91 | %25,8 |
+  | SARIMA | 8,1 | 11,7 | %34,8-34,9 |
+  | XGBoost | **5,38** | **8,68** | **%14,9** |
+
+  XGBoost testte naife göre MAE'yi %43, RMSE'yi %45 azalttı. Araç cinsinden (doluluk_tahminleri tablosundan örnek SQL): ortalama mutlak hata XGBoost 68,0, SARIMA ~98,5, naif 107,8 araç (büyük otoparklar bu ortalamayı yukarı çekiyor). SARIMA'nın test değerleri çalıştırmadan çalıştırmaya ikinci ondalık basamakta oynuyor (iki çalıştırmada MAE 8,10 ve 8,13); naif ve XGBoost her seferinde aynı.
+- **[Ölçüm]** Günlere göre test MAE (naif / SARIMA / XGBoost): Pazartesi 20,4 / ~9,7 / 7,0; Salı-Perşembe 3,5-4,5 / 4,2-5,3 / 2,8-3,4; Cumartesi 18,5 / 11,9 / 10,4; Pazar 9,6 / ~15,8 / 8,1. Naif model hafta sonu-hafta içi geçişlerinde çöküyor (Cumartesi'yi Cuma'ya, Pazartesi'yi Pazar'a bakarak tahmin ediyor).
+- **[Ölçüm]** SARIMA sonucu: hafta sonu bayrağı her yapıda doğrulama MAE'sini ~1,5 puan düşürdü (ör. 10,60 → 9,13). Ortalama hatada naifle başa baş (doğrulamada 8,60 / 8,39, testte 8,1 / 9,45), ama büyük hataları azaltıyor (RMSE doğrulamada 12,3 / 14,5, testte 11,7 / 15,9). En zayıf günü Pazar: bayrak Cumartesi ile Pazar'ı aynı sayıyor. MAPE'si naiften kötü: sabahın düşük doluluklarında göreli hatası büyük.
+- **[Ölçüm]** SARIMA'nın tek mevsimsellik sınırı, denenip görüldü (yalnızca doğrulamada): haftanın her günü için ayrı bayrak MAE 9,08 (hafta sonu bayrağından kötü); haftalık mevsim (126 dilim) modelin durum vektörünü büyütüp belleği tüketti, çalıştırılamadı.
+- **[Ölçüm]** SHAP (XGBoost, test): öznitelik başına ortalama mutlak katkı: geçen haftanın aynı dilimi 15,1 puan, dünün aynı dilimi 7,1, haftanın günü 2,8, dilim 1,8, dünün ortalaması 1,5, kapasite 1,3. Model kararını en çok haftalık örüntüye dayandırıyor; naif modelin ve SARIMA'nın eksiği tam olarak bu. Grafikte hafta sonu günleri (yüksek haftanın günü değeri) tahmini aşağı çekiyor.
+- **[Ölçüm]** Sınırlama: geçen haftanın verisi yokken XGBoost belirgin kötüleşiyor. 3-4 Aralık'ta hiç veri olmadığı için 10-11 Aralık'ta bu öznitelik boş: o iki günde XGBoost MAE 13,7 ve 10,6; geçen hafta verisi olan hücrelerde 4,21, olmayanlarda 11,80. Sistem kendi verisini biriktirirken veri kesintisinin tahmine etkisi bu.
+- **[Ölçüm]** Mühendislik kararları:
+  - SARIMA'nın 224 fit'i, CPU'nun her iş parçacığına bir süreç düşecek şekilde paralel (i7-13650HX, 20 süreç: ~1,5 dk). GPU kullanılmıyor.
+  - Tekrarlanabilirlik: çok iş parçacıklı toplama, ondalıklı sayılarda sırayı değiştirip SARIMA parametrelerini oynatıyordu (iki çalıştırmada doğrulama MAE'si 8,59 / 8,71). Süreç başına tek iş parçacığı ve 200 optimizasyon adımı (50 yerine) ile doğrulama sonuçları çalıştırmalar arasında birebir aynı; yakınsama uyarıları 15'ten 1'e indi. Testteki SARIMA fit'lerinde ikinci basamakta küçük bir oynama kaldı (8,10 / 8,13); nedeni kesin belirlenmedi, seçimi ve sıralamayı etkilemiyor.
+  - Tahmin sıfırın altına düşerse 0 alınıyor (bütün modellerde).
+- **[Ölçüm]** Veritabanına yazılanlar: `model_metrikleri` (görev `forecast`, naive / sarima / xgboost, MAE / RMSE / MAPE / hücre sayısı, val ve test); `doluluk_tahminleri` (test dönemi, üç model, 21.168 tahmin, araç cinsinden, gerçek değerle). Script her çalıştığında kendi eski tahminlerini silip yeniden yazıyor (tabloda UNIQUE anahtar yok).
+- **[Ölçüm]** Grafikler: `test_errors.png` (model hataları), `test_weekday.png` (güne göre hata), `test_example.png` (XGBoost hatası ortanca olan otopark, 14 gün), `shap_test.png` (SHAP).
+
 ---
 
 ## Kaynaklar
@@ -159,3 +197,6 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 3. *YOLO26: Key Architectural Enhancements and Performance Benchmarking for Real-Time Object Detection*, arXiv:2509.25164. https://arxiv.org/abs/2509.25164
 4. ankandrew, *fast-plate-ocr: Fast & Lightweight License Plate OCR* (sürüm 1.1.0, MIT). https://github.com/ankandrew/fast-plate-ocr
 5. Stolfi, D., *Parking Birmingham* [veri seti], UCI Machine Learning Repository (2017), CC BY 4.0. https://doi.org/10.24432/C51K5Z
+6. Box, G. E. P., Jenkins, G. M., *Time Series Analysis: Forecasting and Control*, Holden-Day (1970).
+7. Chen, T., Guestrin, C., *XGBoost: A Scalable Tree Boosting System*, KDD 2016. https://doi.org/10.1145/2939672.2939785
+8. Lundberg, S. M., Lee, S.-I., *A Unified Approach to Interpreting Model Predictions*, NeurIPS 2017. https://arxiv.org/abs/1705.07874

@@ -80,4 +80,5 @@ mkdir -p forecast/data
 curl -fL -o forecast/data/parking_birmingham.zip "https://archive.ics.uci.edu/static/public/482/parking+birmingham.zip"
 python -m zipfile -e forecast/data/parking_birmingham.zip forecast/data/
 python database/import_birmingham.py
+python forecast/train_forecast.py     # naive, SARIMA and XGBoost: validation, test, results to MySQL and results/forecast/
 ```

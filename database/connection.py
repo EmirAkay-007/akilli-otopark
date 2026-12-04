@@ -33,3 +33,17 @@ def connect():
     s = settings()
     return mysql.connector.connect(host=s["MYSQL_HOST"], port=int(s["MYSQL_PORT"]), user=s["MYSQL_USER"],
                                    password=s["MYSQL_PASSWORD"], database=s["MYSQL_DATABASE"])
+
+
+def engine():
+    """SQLAlchemy engine with the same settings, for pandas.read_sql.
+
+    pandas only supports SQLAlchemy connections (and sqlite3); given a mysql.connector
+    connection it warns and is not tested against it. URL.create escapes the password,
+    so characters such as @ or / in it cannot break the address.
+    """
+    from sqlalchemy import URL, create_engine
+    s = settings()
+    url = URL.create("mysql+mysqlconnector", username=s["MYSQL_USER"], password=s["MYSQL_PASSWORD"],
+                     host=s["MYSQL_HOST"], port=int(s["MYSQL_PORT"]), database=s["MYSQL_DATABASE"])
+    return create_engine(url)

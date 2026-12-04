@@ -23,3 +23,10 @@ tqdm==4.70.1
 
 # Database
 mysql-connector-python==26.10.0
+
+# Occupancy forecast (xgboost-cpu: the plain xgboost wheel also brings the 200 MB NCCL GPU library, not needed for ~30k rows)
+pandas==3.1.2
+SQLAlchemy==2.1.9
+statsmodels==0.15.0
+xgboost-cpu==3.4.1
+shap==0.54.1
