@@ -74,7 +74,7 @@ def gate_reading(readings, noise_det_conf=NOISE_DET_CONF):
     A gate camera looks at one car, and the nearest car's plate looks the biggest, so the biggest
     box that is not noise is taken as the gate car's plate. Noise: YOLO confidence below
     noise_det_conf and no valid plate (plate fragments, grilles). The most confident box is not
-    used: a far plate can be read wrongly and still with full confidence.
+    used: a far plate in the background can be read with full confidence too.
     Returns (reading or None, [(reading, role)]), role "gate", "background" or "noise".
     """
     def area(r):

@@ -54,6 +54,11 @@ def load_reader():
     return PlateReader()
 
 
+def saat(v):
+    """Tablolarda tarih-saat: 05.12.2026 23:18:07; boşsa tire."""
+    return "—" if v is None or pd.isna(v) else f"{v:%d.%m.%Y %H:%M:%S}"
+
+
 def save_crop(image, box, tespit_id, pad=0.15):
     """Onaya düşen plakanın kırpımı: görevli plakayı görmeden düzeltemez."""
     x1, y1, x2, y2 = box
@@ -103,7 +108,7 @@ def show_result(sonuc):
     if sonuc is None:
         st.info("Fotoğraf yükleyip **Plakayı oku ve işle** düğmesine basın.")
         return
-    st.subheader("Son okuma")
+    st.subheader("Son okuma", anchor=False)
     if not sonuc["roller"]:
         st.warning("Görüntüde plaka bulunamadı.")
     elif sonuc["tespit_id"] is None:
@@ -112,7 +117,7 @@ def show_result(sonuc):
         st.warning(f"Plaka güvenle okunamadı: tespit #{sonuc['tespit_id']} onay kuyruğuna gönderildi.")
     else:
         show_islem(sonuc["islem"])
-    st.image(sonuc["image"], caption=f"{sonuc['kaynak']} · YOLO {sonuc['ms_det']:.0f} ms", width="stretch")
+    st.image(sonuc["image"], caption=f"{sonuc['kaynak']} · YOLO {sonuc['ms_det']:.0f} ms", width=640)
     for r, rol in sonuc["roller"]:
         gosterim = pretty(r.plate) if r.plate else "geçersiz / okunamadı"
         st.markdown(f"**{ROL[rol]}:** `{gosterim}` (OCR ham: `{r.raw}`)")
@@ -127,7 +132,7 @@ except (Exception, SystemExit) as e:   # MySQL kapalı, .env eksik...
     st.stop()
 reader = load_reader()
 
-st.title("Akıllı Otopark ve Plaka Tanıma (ANPR)")
+st.title("Akıllı Otopark ve Plaka Tanıma (ANPR)", anchor=False)
 st.caption(status.get("otopark_adi", ""))
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Kapasite", status.get("toplam_kapasite", 0))
@@ -157,13 +162,13 @@ with tab1:
                 st.session_state["son_okuma"] = process_photo(db, reader, image, uploaded.name, kapi)
             st.rerun()   # üstteki doluluk sayacı işlemden önce okundu; yeni turda güncel haliyle çizilsin
         if image is not None:
-            st.image(image, caption="Yüklenen fotoğraf", width="stretch")
+            st.image(image, caption="Yüklenen fotoğraf", width=320)
     with sag:
         show_result(st.session_state.get("son_okuma"))
 
 # Onay kuyruğu
 with tab2:
-    st.subheader("Onay bekleyen tespitler")
+    st.subheader("Onay bekleyen tespitler", anchor=False)
     st.caption("Plaka güvenle okunamadığında kayıt açılmaz; görevli plakayı düzeltip onaylar ya da reddeder.")
     mesaj = st.session_state.pop("kuyruk_mesaj", None)
     if mesaj:
@@ -201,12 +206,18 @@ with tab2:
 with tab3:
     sol, sag = st.columns([3, 2])
     with sol:
-        st.subheader("Son araç hareketleri")
+        st.subheader("Son araç hareketleri", anchor=False)
         kayitlar = db.fetch_table("SELECT id, plaka, giris_saati, cikis_saati, ucret, durum "
                                   "FROM arac_kayitlari ORDER BY id DESC LIMIT 50")
         if kayitlar:
             df = pd.DataFrame(kayitlar)
             df["plaka"] = df["plaka"].map(pretty)
+            df["giris_saati"] = df["giris_saati"].map(saat)
+            df["cikis_saati"] = df["cikis_saati"].map(saat)
+            df["ucret"] = df["ucret"].map(lambda v: "—" if pd.isna(v) else f"{v:.2f}".replace(".", ","))
+            df["durum"] = df["durum"].map({"ICERIDE": "İçeride", "CIKIS_YAPTI": "Çıktı"})
+            df = df.rename(columns={"id": "No", "plaka": "Plaka", "giris_saati": "Giriş", "cikis_saati": "Çıkış",
+                                    "ucret": "Ücret (TL)", "durum": "Durum"})
             st.dataframe(df, width="stretch", hide_index=True)
         else:
             st.info("Henüz araç giriş-çıkış kaydı yok.")
@@ -214,17 +225,22 @@ with tab3:
             tespitler = db.fetch_table("SELECT id, zaman, kaynak, kapi, plaka, ocr_ham, ocr_guven, durum, "
                                        "onaylanan_plaka FROM tespitler ORDER BY id DESC LIMIT 50")
             if tespitler:
-                st.dataframe(pd.DataFrame(tespitler), width="stretch", hide_index=True)
+                df = pd.DataFrame(tespitler)
+                df["zaman"] = df["zaman"].map(saat)
+                df = df.rename(columns={"id": "No", "zaman": "Zaman", "kaynak": "Kaynak", "kapi": "Kapı",
+                                        "plaka": "Plaka", "ocr_ham": "OCR ham", "ocr_guven": "OCR güveni",
+                                        "durum": "Durum", "onaylanan_plaka": "Onaylanan"})
+                st.dataframe(df.fillna("—"), width="stretch", hide_index=True)
             else:
                 st.caption("Henüz tespit yok.")
     with sag:
-        st.subheader("Doluluk geçmişi")
+        st.subheader("Doluluk geçmişi", anchor=False)
         loglar = db.fetch_table("SELECT kayit_zamani, doluluk_sayisi FROM (SELECT id, kayit_zamani, doluluk_sayisi "
                                 "FROM doluluk_loglari ORDER BY id DESC LIMIT 100) son ORDER BY id")
         if loglar:
             # basamaklı çizgi: doluluk iki kayıt arasında sabit kalır, giriş/çıkış anında atlar
             grafik = alt.Chart(pd.DataFrame(loglar)).mark_line(interpolate="step-after", point=True, color="#222222").encode(
-                x=alt.X("kayit_zamani:T", title="Zaman"),
+                x=alt.X("kayit_zamani:T", title="Saat", axis=alt.Axis(format="%H:%M:%S", tickCount=5, labelAngle=0)),
                 y=alt.Y("doluluk_sayisi:Q", title="İçerideki araç", axis=alt.Axis(tickMinStep=1)))
             st.altair_chart(grafik, width="stretch")
         else:
@@ -232,7 +248,7 @@ with tab3:
 
 # Doluluk tahmini ve model karşılaştırması
 with tab4:
-    st.subheader("Ertesi günün doluluk tahmini")
+    st.subheader("Ertesi günün doluluk tahmini", anchor=False)
     st.caption("Veri: UCI Parking Birmingham (Stolfi 2017, CC BY 4.0; ham veri Birmingham Belediyesi, UK OGL). "
                "Kendi otoparkımızın birkaç günlük kaydı model eğitmeye yetmediği için açık veri kullanıldı. "
                "Gösterilen: test dönemi (6-19 Aralık 2016), bir gün önceden yapılan tahminler, araç sayısı.")
@@ -260,7 +276,7 @@ with tab4:
                 col.metric(f"{MODEL.get(model, model)}: bu günkü ortalama hata", f"{deger:.0f} araç")
 
     st.divider()
-    st.subheader("Model karşılaştırması (test seti)")
+    st.subheader("Model karşılaştırması (test seti)", anchor=False)
     metrikler = db.fetch_table(
         """SELECT m.gorev, m.model_adi, m.metrik, m.deger
            FROM model_metrikleri m
