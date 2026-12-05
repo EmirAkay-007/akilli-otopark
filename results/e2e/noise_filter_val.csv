@@ -1,0 +1,4 @@
+threshold,boxes,review_boxes,dropped,dropped_readable,dropped_unreadable,dropped_duplicate,dropped_elsewhere,readable_plates,readable_dropped_share
+0.3,292,90,6,0,0,0,6,204,0.0
+0.4,292,90,16,1,0,0,15,204,0.0049
+0.5,292,90,24,2,0,0,22,204,0.0098
