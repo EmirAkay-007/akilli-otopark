@@ -179,6 +179,10 @@ erDiagram
 | `model_metrikleri` | scores of every model, by task, split and run |
 | `anlik_doluluk` (view) | cars inside, free spaces and occupancy rate, counted from the open records |
 
+The same schema as MySQL Workbench 8.0.47 reverse-engineers it from the running database. The only foreign keys are the two from `arac_kayitlari` to `tespitler`; the time-series tables are linked by the value of `otopark_kodu`, without a foreign key.
+
+![ER diagram of the running database, reverse-engineered by MySQL Workbench 8.0.47](docs/er-diyagrami.svg)
+
 ### Example queries
 
 ```sql
