@@ -196,6 +196,7 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Ölçüm]** Gürültü filtresi: YOLO güveni < 0,4 ve geçerli plaka yoksa okuma kaydedilmez ve kuyruğa girmez (bölüm 8'deki 70 gereksiz onayın kaynağı bu tür kutular).
 - **[Doğrulanacak]** Gürültü filtresinin kaçırdığı gerçek plaka sayısı (doğrulama setinde ölçülecek).
 - **[Ölçüm]** Onay kuyruğu: görevli plakanın kırpımını görüp düzeltir, onaylar ya da reddeder. Düzeltilen plaka Türk plaka kurallarından geçmezse kabul edilmez. Onay önce tespitin durumunu değiştiriyor, yalnızca onay bekleyen satırı: aynı tespit ikinci kez onaylanınca "zaten işlenmiş" dönüyor, kayıt iki kez açılmıyor (doğrudan denendi). Onaylanan aracın giriş saati görevlinin tıkladığı an değil, tespitin zamanı.
+- Tasarım kararı: çift okuma koruması 2 dakikadan 18 saniyeye (0,3 dk) indirildi; 2 dakika, 10 dakikalık sunumda çıkışı göstermeye izin vermiyordu. Bedeli: tek kapılı Otomatik modda aynı araç 18 saniyeden geç tekrar okunursa çıkış sayılır. Kapı seçiliyse (GİRİŞ / ÇIKIŞ) mükerrer giriş ve kayıtsız çıkış uyarıları bunu yakalar.
 - **[Ölçüm]** Uçtan uca demo (Emir'in bilgisayarı, gerçek YOLO26n + fast-plate-ocr, plakası çizilmiş 4 sentetik fotoğraf; plakalar hayali):
 
   | # | Kapı | Fotoğraf | Sonuç | Veritabanı |

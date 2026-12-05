@@ -4,8 +4,8 @@
 
 Streamlit her tıklamada script'i baştan sona yeniden çalıştırır. Bu yüzden fotoğraf yalnızca
 "Plakayı oku ve işle" düğmesine basılan turda işlenir; sonuç session_state'te tutulur, sonraki
-turlarda sadece gösterilir. Yoksa her tıklama aynı fotoğrafı yeniden kaydeder, 2 dakikalık çift
-okuma koruması geçince de aracı kendiliğinden çıkarır.
+turlarda sadece gösterilir. Yoksa her tıklama aynı fotoğrafı yeniden kaydeder, çift okuma
+koruması süresi geçince de aracı kendiliğinden çıkarır.
 """
 import sys
 from pathlib import Path

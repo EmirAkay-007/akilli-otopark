@@ -80,7 +80,7 @@ class ParkingDatabase:
             conn.close()
 
     def process_plate(self, plaka: str, kapi: Optional[str] = None,
-                      tespit_id: Optional[int] = None, cooldown_minutes: int = 2,
+                      tespit_id: Optional[int] = None, cooldown_minutes: float = 0.3,
                       zaman: Optional[datetime] = None) -> dict:
         """Plakayı boşluksuz işler. kapi ('GIRIS'/'CIKIS') verilirse kapı bazlı kontrol yapar ve
         verilmezse içerideki duruma göre otomatik giriş/çıkış uygular.
