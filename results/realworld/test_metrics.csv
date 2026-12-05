@@ -1,0 +1,7 @@
+task,model_name,metric,value,dataset_split,run_ts
+realworld,yolo26n+plateocr,photos,13,test,2026-12-05T22:27:50
+realworld,yolo26n+plateocr,correct,0.8462,test,2026-12-05T22:27:50
+realworld,yolo26n+plateocr,wrong,0.0,test,2026-12-05T22:27:50
+realworld,yolo26n+plateocr,review,0.1538,test,2026-12-05T22:27:50
+realworld,yolo26n+plateocr,missed,0.0,test,2026-12-05T22:27:50
+realworld,yolo26n+plateocr,ms_photo_median,29.5859,test,2026-12-05T22:27:50

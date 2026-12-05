@@ -22,6 +22,7 @@ from engines import MAX_FIXES, MIN_CONF, make
 from plate_rules import correct
 
 WEIGHTS = dataset.ROOT / "detection" / "weights" / "best_yolo26n.pt"
+NOISE_DET_CONF = 0.4    # below this a box with no valid plate is noise (ocr/evaluate_noise_filter.py, step 12a)
 
 
 @dataclass
@@ -65,3 +66,23 @@ class PlateReader:
             readings.append(Reading((float(x1), float(y1), float(x2), float(y2)), float(c),
                                     r.text, plate, r.conf, status, r.ms))
         return readings
+
+
+def gate_reading(readings, noise_det_conf=NOISE_DET_CONF):
+    """The plate of the car at the gate, and the role of every box (used by the app and the tests).
+
+    A gate camera looks at one car, and the nearest car's plate looks the biggest, so the biggest
+    box that is not noise is taken as the gate car's plate. Noise: YOLO confidence below
+    noise_det_conf and no valid plate (plate fragments, grilles). The most confident box is not
+    used: a far plate can be read wrongly and still with full confidence.
+    Returns (reading or None, [(reading, role)]), role "gate", "background" or "noise".
+    """
+    def area(r):
+        x1, y1, x2, y2 = r.box
+        return (x2 - x1) * (y2 - y1)
+
+    candidates = [r for r in readings if not (r.det_conf < noise_det_conf and r.plate is None)]
+    gate = max(candidates, key=area, default=None)
+    roles = [(r, "gate" if r is gate else "background" if any(r is c for c in candidates) else "noise")
+             for r in readings]
+    return gate, roles

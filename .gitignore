@@ -39,3 +39,6 @@ forecast/data/
 
 # Plate crops waiting for review in the app: readable plates, kept local
 app/onay_kirpimlari/
+
+# Real-world test photos and predictions: plates of real cars, kept local
+/realworld/

@@ -108,7 +108,7 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Ölçüm]** Güvenlik ayarları (val): kurallarda en fazla 1 düzeltme (2 düzeltme doğruyu artırmadan yanlışı artırdı); güveni 0,7'nin altındaki okuma manuel onaya gider. Yanlış plaka başkasının kaydını açar, onaya düşen plaka görevliye birkaç saniyelik iş çıkarır.
 - **[Ölçüm]** Hız: Tesseract'ın süresinin büyük kısmı her plakada yeni süreç başlatmak (pytesseract böyle çalışır). fast-plate-ocr CPU'da bile GPU'daki EasyOCR'dan hızlı; GPU'suz bilgisayarda da çalışır.
 - **[Ölçüm]** Mühendislik notu: Tesseract 5'e izinli karakter listesi boşluksuz verilince kelimeleri birleştirip güveni hep 0 döndürüyor; listeye boşluk eklenince düzeldi.
-- **[Doğrulanacak]** fast-plate-ocr'ın eğitim verisi açık kaynaklardan toplanmış; bizim Roboflow setlerimizi içerip içermediği bilinmiyor. İçeriyorsa test sonucu iyimserdir. Güncel ilan görüntüleriyle yapılacak gerçek dünya testi bunu kontrol edecek.
+- **[Ölçüm]** fast-plate-ocr'ın eğitim verisi açık kaynaklardan toplanmış; bizim Roboflow setlerimizi içerip içermediği bilinmiyor. Modelin göremeyeceği, son bir haftada yayımlanmış 13 ilan fotoğrafında 11 doğru, 0 yanlış, 2 onaya (bölüm 12): test sonucunun ezberden geldiğine dair bir işaret yok; örnek küçük olduğu için kesin değil.
 
 ## 8. Uçtan uca test (YOLO26n + fast-plate-ocr + kurallar)
 
@@ -126,7 +126,7 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Ölçüm]** Kalan 70 kutu manuel onaya düştü, kayıt açmadı. YOLO güven çeyrekleri 0,40 / 0,57 / 0,69. Düşük güvenli olanların örneklerine bakıldı: plaka parçaları (etiketli plakanın bir kısmı, IoU < 0,3), uzak ve bulanık küçük plakalar, plakaya benzeyen koyu şeritler (ızgara, tampon).
 - **[Ölçüm]** Sonuç: test etiketleri arka plandaki bazı plakaları içermiyor; tespit testindeki precision (0,954) bu yüzden gerçekte daha yüksek olabilir.
 - **[Ölçüm]** Katmanlı güvenlik: YOLO'nun bulduğu her kutu kayıt açmıyor; OCR + plaka kuralları + güven eşiği 73 kutudan 70'ini durdurdu.
-- **[Doğrulanacak]** Onay kuyruğu yükü: 166 fotoğrafta 70 gereksiz onay (~0,4/fotoğraf). Arayüzde "YOLO güveni < 0,4 ve geçerli plaka yok" kutular kuyruğa alınmayacak; bu kuralın kaçırdığı plaka val'de ölçülecek.
+- **[Ölçüm]** Onay kuyruğu yükü: 166 fotoğrafta 70 gereksiz onay (~0,4/fotoğraf). Arayüzde "YOLO güveni < 0,4 ve geçerli plaka yok" kutular kuyruğa alınmıyor; doğrulama setinde bu kural 204 okunabilir plakadan 1'ini kaçırıyor (bölüm 11).
 - **[Ölçüm]** Hız: fotoğraf başına medyan 40-58 ms (iki çalıştırma; YOLO GPU'da 19-25 ms, kalanı CPU'da OCR). Fark arka plandaki yükten; saniyede ~17-25 fotoğraf.
 
 ## 9. Doluluk verisi (zaman serisi)
@@ -212,6 +212,14 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Ölçüm]** Tahmin sekmesi: otopark ve gün seçilip gerçek değer ile üç modelin tahmini (araç sayısı) aynı grafikte; o günün model başına ortalama hatası; verinin Birmingham'dan geldiği ve lisansı sayfada yazıyor. Model karşılaştırma tabloları `model_metrikleri`'nden, her modelin son test çalıştırması (tespit, OCR, uçtan uca, tahmin).
 - **[Ölçüm]** Görünüm: açık renkli, az renkli tema (`.streamlit/config.toml`); yazı tipi dosyaları repoda (IBM Plex Sans, SIL OFL 1.1), sınıfta internet olmasa da arayüz aynı görünür.
 - **[Ölçüm]** Gizlilik: onaya düşen plakaların kırpımları `app/onay_kirpimlari/` içinde ve git dışında.
+
+## 12. Gerçek dünya testi (`ocr/evaluate_realworld.py`, `results/realworld/`)
+
+- **[Ölçüm]** Veri: son bir haftada (5 Aralık 2026 itibarıyla) yayımlanmış araç ilanlarının ekran görüntüleri, 13 fotoğraf, 8 araç (5 otomobil önden ve arkadan, 2 traktör, 1 arazi aracı). fast-plate-ocr'ın hazır modeli bu fotoğraflardan önce yayımlandığı için onları görmüş olamaz; YOLO26n de yalnızca Roboflow setleriyle eğitildi. Fotoğraflar ve plakalar repoda değil (`realworld/`, git dışı); sunumda plakalar bulanık (`--blur`), ilan numarası filigranları kırpılır.
+- **[Ölçüm]** Arayüzle aynı kod (`PlateReader` + `gate_reading`, fotoğraf başına kapıdaki aracın plakası): 11 doğru, 0 yanlış, 2 onaya, 0 kaçırılan.
+- **[Ölçüm]** Onaya düşen ikisi de traktör: birinde OCR bir rakamı yanlış okudu ama güveni 0,59 (< 0,70) olduğu için yanlış kayıt açılmadı, onay kuyruğuna gitti; diğeri eğik açıdan küçük ve kirli plaka, geçerli plaka çıkmadı. Yani okunamayan plakada sistem kayıt açmak yerine insana soruyor.
+- **[Ölçüm]** Fotoğraf başına ortanca süre 29,6 ms (RTX 4060, YOLO + OCR).
+- Sınırlama: örnek küçük (13 fotoğrafta bir fotoğraf ≈ %8) ve aynı aracın iki fotoğrafı birbirinden bağımsız değil; ilan fotoğrafları gündüz, yakın ve temiz, bir kapı kamerasının göreceğinden kolay. Sonuç "test setindeki başarı ezberden gelmiyor" yorumunu destekler, hata oranını kanıtlamaz.
 
 ---
 

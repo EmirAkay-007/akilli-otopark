@@ -1,0 +1,8 @@
+group,value,photos,correct,wrong,review,missed
+aci,arkadan,3,3,0,0,0
+aci,arkadan-capraz,3,3,0,0,0
+aci,onden,3,2,0,1,0
+aci,onden-capraz,4,3,0,1,0
+mesafe,orta,6,6,0,0,0
+mesafe,yakin,7,5,0,2,0
+kaynak,ilan Erzurum 2026-12,13,11,0,2,0

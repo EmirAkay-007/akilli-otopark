@@ -19,19 +19,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ocr"))
 sys.path.insert(0, str(ROOT / "database"))
 
-from pipeline import PlateReader                 # noqa: E402  ("from ocr.pipeline" çalışmaz: ocr/ paket değil)
+from pipeline import PlateReader, gate_reading   # noqa: E402  ("from ocr.pipeline" çalışmaz: ocr/ paket değil)
 from plate_rules import clean, is_valid, pretty  # noqa: E402
 from veritabani import ParkingDatabase           # noqa: E402
 
-NOISE_DET_CONF = 0.4                          # YOLO güveni bunun altında ve geçerli plaka yoksa: gürültü
 CROP_DIR = ROOT / "app" / "onay_kirpimlari"   # onaya düşen plakaların kırpımı (okunabilir plaka: git dışı)
-ROL = {"islenen": "Kapıdaki araç", "arka_plan": "Arka plan, işlenmedi", "gurultu": "Gürültü, kaydedilmedi"}
+ROL = {"gate": "Kapıdaki araç", "background": "Arka plan, işlenmedi", "noise": "Gürültü, kaydedilmedi"}
 GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 MODEL = {"yolo26n": "YOLO26n", "yolo11n": "YOLO11n", "easyocr": "EasyOCR", "tesseract": "Tesseract",
          "plateocr": "fast-plate-ocr", "yolo26n+plateocr": "YOLO26n + fast-plate-ocr",
          "naive": "Naif", "sarima": "SARIMA", "xgboost": "XGBoost"}
 RENK = {"Gerçek": "#222222", "Naif": "#9E9E9E", "SARIMA": "#B07A3B", "XGBoost": "#A33A2C"}   # .streamlit/config.toml ile aynı
-KUTU = {"ok": "#2E8540", "review": "#C88A2A", "arka_plan": "#A89F8C", "gurultu": "#6E6E6E"}   # fotoğraftaki çerçeveler
+KUTU = {"ok": "#2E8540", "review": "#C88A2A", "background": "#A89F8C", "noise": "#6E6E6E"}   # fotoğraftaki çerçeveler
 SECILEN = {"yolo26n", "plateocr", "xgboost"}
 KIYAS = {   # görev: (başlık, [(metrik, sütun adı, biçim)]); değerler model_metrikleri'nden
     "detection": ("Plaka tespiti", [("precision", "Precision", "{:.3f}"), ("recall", "Recall", "{:.3f}"),
@@ -40,6 +39,9 @@ KIYAS = {   # görev: (başlık, [(metrik, sütun adı, biçim)]); değerler mod
                                      ("ms_median", "ms/plaka", "{:.1f}")]),
     "e2e": ("Uçtan uca", [("correct", "Doğru", "{:.1%}"), ("wrong", "Yanlış", "{:.1%}"),
                           ("review", "Onaya", "{:.1%}"), ("missed", "Kaçırılan", "{:.1%}")]),
+    "realworld": ("Gerçek dünya testi (son bir haftanın ilan fotoğrafları)",
+                  [("photos", "Fotoğraf", "{:.0f}"), ("correct", "Doğru", "{:.1%}"), ("wrong", "Yanlış", "{:.1%}"),
+                   ("review", "Onaya", "{:.1%}"), ("missed", "Kaçırılan", "{:.1%}")]),
     "forecast": ("Doluluk tahmini (hata: doluluk oranının yüzde puanı)",
                  [("mae", "MAE", "{:.2f}"), ("rmse", "RMSE", "{:.2f}"), ("mape", "MAPE %", "{:.1f}")]),
 }
@@ -50,24 +52,6 @@ st.set_page_config(page_title="Akıllı Otopark ve Plaka Tanıma", layout="wide"
 @st.cache_resource(show_spinner="YOLO26n ve fast-plate-ocr yükleniyor...")
 def load_reader():
     return PlateReader()
-
-
-def area(r):
-    x1, y1, x2, y2 = r.box
-    return (x2 - x1) * (y2 - y1)
-
-
-def classify(readings):
-    """Kapı kamerası tek araca bakar: gürültü dışındaki kutulardan en büyüğü kapıdaki aracın plakası.
-    Gürültü: YOLO güveni düşük ve geçerli plaka yok (plaka parçası, ızgara). Döner: (ana okuma ya da None,
-    [(okuma, rol)])."""
-    adaylar = [r for r in readings if not (r.det_conf < NOISE_DET_CONF and r.plate is None)]
-    ana = max(adaylar, key=area, default=None)
-    roller = []
-    for r in readings:
-        rol = "islenen" if r is ana else "arka_plan" if any(r is a for a in adaylar) else "gurultu"
-        roller.append((r, rol))
-    return ana, roller
 
 
 def save_crop(image, box, tespit_id, pad=0.15):
@@ -83,7 +67,7 @@ def process_photo(db, reader, image, kaynak, kapi):
     """Fotoğrafı bir kez işler: yalnızca kapıdaki aracın plakası tespitler tablosuna yazılır;
     okuma güvenliyse giriş/çıkış yapılır, değilse onay kuyruğuna düşer."""
     readings = reader.read(image)
-    ana, roller = classify(readings)
+    ana, roller = gate_reading(readings)   # kural ocr/pipeline.py içinde, testlerle ortak
     sonuc = {"kaynak": kaynak, "ms_det": reader.last_ms_det, "roller": roller, "tespit_id": None, "islem": None}
     if ana is not None:
         tespit_id = db.log_detection(kaynak=kaynak, bbox=ana.box, yolo_guven=ana.det_conf, ocr_ham=ana.raw,
@@ -97,8 +81,8 @@ def process_photo(db, reader, image, kaynak, kapi):
     draw = ImageDraw.Draw(cizili)
     kalin = max(3, image.width // 160)   # ekranda küçültülünce de görünsün
     for r, rol in roller:
-        renk = KUTU[r.status] if rol == "islenen" else KUTU[rol]
-        draw.rectangle(r.box, outline=renk, width=kalin if rol == "islenen" else max(2, kalin // 2))
+        renk = KUTU[r.status] if rol == "gate" else KUTU[rol]
+        draw.rectangle(r.box, outline=renk, width=kalin if rol == "gate" else max(2, kalin // 2))
     sonuc["image"] = cizili
     return sonuc
 
