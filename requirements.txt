@@ -30,3 +30,6 @@ SQLAlchemy==2.1.9
 statsmodels==0.15.0
 xgboost-cpu==3.4.1
 shap==0.54.1
+
+# Interface
+streamlit==1.68.0

@@ -188,6 +188,30 @@ Modellerin hiç görmediği 372 görüntü / 468 plaka; ayrıca kaynak sete gör
 - **[Ölçüm]** Veritabanına yazılanlar: `model_metrikleri` (görev `forecast`, naive / sarima / xgboost, MAE / RMSE / MAPE / hücre sayısı, val ve test); `doluluk_tahminleri` (test dönemi, üç model, 21.168 tahmin, araç cinsinden, gerçek değerle). Script her çalıştığında kendi eski tahminlerini silip yeniden yazıyor (tabloda UNIQUE anahtar yok).
 - **[Ölçüm]** Grafikler: `test_errors.png` (model hataları), `test_weekday.png` (güne göre hata), `test_example.png` (XGBoost hatası ortanca olan otopark, 14 gün), `shap_test.png` (SHAP).
 
+## 11. Arayüz (Streamlit, `app/app.py`)
+
+- **[Ölçüm]** Dört sekme, hepsi MySQL'den okuyup yazıyor: plaka okuma (giriş / çıkış), onay kuyruğu, araç kayıtları ve doluluk geçmişi, doluluk tahmini ve model karşılaştırması. Arayüzün iskeleti takım arkadaşımın; entegrasyonda aşağıdaki sorunlar ölçülüp düzeltildi. Streamlit 1.68.0.
+- **[Ölçüm]** Streamlit'in çalışma biçimi: her tıklamada script baştan sona yeniden çalışıyor (Qt'deki gibi yalnızca düğmeye bağlı fonksiyon değil). İlk taslakta fotoğraf işleme script'in gövdesindeydi: tek fotoğraf yükleyip yalnızca kapı seçimini değiştirince `tespitler`'e 2 → 4 → 6 → 10 satır yazıldı; 130 sn sonra yine yalnızca seçime dokununca iki araç kendiliğinden çıkış yaptı ve ücret kesildi (2 dakikalık çift okuma koruması ilk dakikalarda bunu gizliyordu). Çözüm: veritabanına yazan iş yalnızca "Plakayı oku ve işle" düğmesine basılan turda yapılıyor, sonuç oturum durumunda tutulup sonraki turlarda sadece gösteriliyor. Düzeltmeden sonra aynı denemede satır sayısı değişmedi; çift tıklama ve art arda üç tıklama tek tespit yazdı.
+- **[Ölçüm]** Fotoğraf başına tek araç: iki araçlı bir fotoğrafta arka plandaki plaka (34 KLM 456) yanlış ama geçerli okundu (34KLM45, OCR güveni 1,00) ve ilk taslakta onun için de kayıt açıldı. Kural: gürültü dışındaki kutulardan en büyüğü kapıdaki aracın plakası sayılır (kapı kamerası tek araca bakar, en yakın aracın plakası en büyük görünür); diğerleri ekranda gösterilir, veritabanına yazılmaz. "En emin kutu" kuralı bunu çözmezdi: yanlış okunan uzak plaka da çok emin okunabiliyor.
+- **[Ölçüm]** Gürültü filtresi: YOLO güveni < 0,4 ve geçerli plaka yoksa okuma kaydedilmez ve kuyruğa girmez (bölüm 8'deki 70 gereksiz onayın kaynağı bu tür kutular).
+- **[Doğrulanacak]** Gürültü filtresinin kaçırdığı gerçek plaka sayısı (doğrulama setinde ölçülecek).
+- **[Ölçüm]** Onay kuyruğu: görevli plakanın kırpımını görüp düzeltir, onaylar ya da reddeder. Düzeltilen plaka Türk plaka kurallarından geçmezse kabul edilmez. Onay önce tespitin durumunu değiştiriyor, yalnızca onay bekleyen satırı: aynı tespit ikinci kez onaylanınca "zaten işlenmiş" dönüyor, kayıt iki kez açılmıyor (doğrudan denendi). Onaylanan aracın giriş saati görevlinin tıkladığı an değil, tespitin zamanı.
+- **[Ölçüm]** Uçtan uca demo (Emir'in bilgisayarı, gerçek YOLO26n + fast-plate-ocr, plakası çizilmiş 4 sentetik fotoğraf; plakalar hayali):
+
+  | # | Kapı | Fotoğraf | Sonuç | Veritabanı |
+  |---|---|---|---|---|
+  | 1 | Otomatik | iki araç | GİRİŞ 25 ERZ 123; arka plandaki plaka işlenmedi | kayıt açıldı |
+  | 2 | (sadece kapı seçimi değişti) | | değişiklik yok | yeni satır yok |
+  | 3 | GİRİŞ | aynı araç | "zaten içeride" uyarısı (mükerrer giriş) | kayıt açılmadı |
+  | 4 | Otomatik | aynı araç | "az önce giriş yaptı" (çift okuma koruması) | kayıt açılmadı |
+  | 5 | Otomatik | bulanık plaka | OCR "84AB123" (geçersiz) → onay kuyruğu; geçersiz düzeltme reddedildi, "34 AB 1234" onaylandı | ONAYLANDI, kayıt açıldı |
+  | 6 | ÇIKIŞ | içeride olmayan araç | "kayıtsız çıkış" uyarısı | kayıt kapanmadı |
+  | 7 | ÇIKIŞ (2 dk sonra) | 25 ERZ 123 | ÇIKIŞ, 1 saat, 10,00 TL | kayıt, girişteki ve çıkıştaki tespite bağlı |
+
+- **[Ölçüm]** Tahmin sekmesi: otopark ve gün seçilip gerçek değer ile üç modelin tahmini (araç sayısı) aynı grafikte; o günün model başına ortalama hatası; verinin Birmingham'dan geldiği ve lisansı sayfada yazıyor. Model karşılaştırma tabloları `model_metrikleri`'nden, her modelin son test çalıştırması (tespit, OCR, uçtan uca, tahmin).
+- **[Ölçüm]** Görünüm: açık renkli, az renkli tema (`.streamlit/config.toml`); yazı tipi dosyaları repoda (IBM Plex Sans, SIL OFL 1.1), sınıfta internet olmasa da arayüz aynı görünür.
+- **[Ölçüm]** Gizlilik: onaya düşen plakaların kırpımları `app/onay_kirpimlari/` içinde ve git dışında.
+
 ---
 
 ## Kaynaklar

@@ -36,3 +36,6 @@ ocr/data/
 
 # Occupancy data downloaded by hand (UCI Parking Birmingham, see the README)
 forecast/data/
+
+# Plate crops waiting for review in the app: readable plates, kept local
+app/onay_kirpimlari/

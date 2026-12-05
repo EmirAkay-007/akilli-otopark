@@ -1,13 +1,16 @@
 import math
 import sys
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Optional
 import mysql.connector
 from mysql.connector import Error
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ocr"))
 from connection import settings  # noqa: E402  (.env'deki MYSQL_* ayarlarını okur)
+from plate_rules import is_valid  # noqa: E402  (tek kural kaynağı ocr/plate_rules.py)
 
 # PlateReader'ın durumu -> tespitler.durum
 DURUM = {"ok": "OK", "review": "ONAY_BEKLIYOR"}
@@ -77,14 +80,17 @@ class ParkingDatabase:
             conn.close()
 
     def process_plate(self, plaka: str, kapi: Optional[str] = None,
-                      tespit_id: Optional[int] = None, cooldown_minutes: int = 2) -> dict:
+                      tespit_id: Optional[int] = None, cooldown_minutes: int = 2,
+                      zaman: Optional[datetime] = None) -> dict:
         """Plakayı boşluksuz işler. kapi ('GIRIS'/'CIKIS') verilirse kapı bazlı kontrol yapar ve
         verilmezse içerideki duruma göre otomatik giriş/çıkış uygular.
+        zaman: aracın kapıdan geçtiği an; verilmezse şimdi. Onay kuyruğundan gelen plakada tespitin
+        zamanı verilir, yoksa giriş saati (ve ücret) görevlinin onayladığı ana kayardı.
         """
         plaka = plaka.replace(" ", "").upper()
         conn = self._get_connection()
         cursor = conn.cursor(dictionary=True)
-        now = datetime.now()
+        now = zaman or datetime.now()
 
         try:
             cursor.execute(
@@ -164,6 +170,70 @@ class ParkingDatabase:
                 (timestamp, row["iceride"], row["doluluk_orani"])
             )
             conn.commit()
+
+    # Onay kuyruğu: durumu ONAY_BEKLIYOR olan tespitler
+
+    def list_pending(self, limit: int = 50) -> list:
+        """Görevlinin bakacağı tespitler, eskiden yeniye."""
+        return self.fetch_table(
+            """SELECT id, zaman, kaynak, kapi, yolo_guven, ocr_ham, plaka, ocr_guven
+               FROM tespitler WHERE durum = 'ONAY_BEKLIYOR' ORDER BY id LIMIT %s""", (limit,))
+
+    def approve(self, tespit_id: int, plaka: str) -> dict:
+        """Görevli plakayı onaylar (gerekirse düzeltir): tespit ONAYLANDI olur, sonra giriş/çıkış işlenir.
+
+        Önce durum değiştirilir ve yalnızca ONAY_BEKLIYOR satır güncellenir: aynı tespit iki kez
+        onaylanırsa (çift tıklama) ikinci seferde güncellenecek satır kalmaz, kayıt iki kez açılmaz.
+        Giriş/çıkış tespitin zamanıyla işlenir, onaylanan andan değil.
+        """
+        plaka = plaka.replace(" ", "").upper()
+        if not is_valid(plaka):
+            return {"islem": "HATA", "mesaj": f"{plaka} geçerli bir Türk plakası değil."}
+        conn = self._get_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(
+                """UPDATE tespitler SET durum = 'ONAYLANDI', onaylanan_plaka = %s
+                   WHERE id = %s AND durum = 'ONAY_BEKLIYOR'""",
+                (plaka, tespit_id)
+            )
+            if cursor.rowcount != 1:
+                conn.rollback()
+                return {"islem": "HATA", "mesaj": f"Tespit #{tespit_id} onay beklemiyor (zaten işlenmiş)."}
+            cursor.execute("SELECT kapi, zaman FROM tespitler WHERE id = %s", (tespit_id,))
+            tespit = cursor.fetchone()
+            conn.commit()
+        finally:
+            cursor.close()
+            conn.close()
+        return self.process_plate(plaka, kapi=tespit["kapi"], tespit_id=tespit_id, zaman=tespit["zaman"])
+
+    def reject(self, tespit_id: int) -> bool:
+        """Görevli okumayı reddeder (plaka değil ya da okunamıyor): kayıt açılmaz."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "UPDATE tespitler SET durum = 'REDDEDILDI' WHERE id = %s AND durum = 'ONAY_BEKLIYOR'",
+                (tespit_id,)
+            )
+            conn.commit()
+            return cursor.rowcount == 1
+        finally:
+            cursor.close()
+            conn.close()
+
+    def fetch_table(self, sql: str, params: Optional[tuple] = None) -> list:
+        """SELECT sonucu sözlük listesi olarak; DECIMAL sütunlar float'a çevrilir (pandas ve grafikler için)."""
+        conn = self._get_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(sql, params)
+            return [{k: float(v) if isinstance(v, Decimal) else v for k, v in row.items()}
+                    for row in cursor.fetchall()]
+        finally:
+            cursor.close()
+            conn.close()
 
     def save_model_metric(self, gorev: str, model_adi: str, metrik: str, deger: float, veri_bolumu: str = "test"):
         """Tüm modellerin (YOLO, OCR, Forecast) metriklerini model_metrikleri tablosuna yazma"""

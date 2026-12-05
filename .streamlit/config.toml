@@ -1,0 +1,79 @@
+# Streamlit settings for app/app.py; Streamlit reads this file when started from the repo root:
+#     streamlit run app/app.py
+
+[server]
+enableStaticServing = true     # serves app/static/ (the font files below), so the app works offline
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"        # no Deploy button
+
+# Light, low-colour theme: off-white and beige, near-black text, one dark accent.
+[theme]
+base = "light"
+backgroundColor = "#FAF9F6"
+secondaryBackgroundColor = "#F0EEE9"
+textColor = "#222222"
+primaryColor = "#3B3936"
+linkColor = "#3B3936"
+codeTextColor = "#3B3936"
+codeBackgroundColor = "#F0EEE9"
+borderColor = "#D9D5CC"
+dataframeBorderColor = "#E3E0D9"
+dataframeHeaderBackgroundColor = "#F0EEE9"
+showWidgetBorder = true
+baseRadius = "none"
+buttonRadius = "none"
+
+# Message boxes: muted green / ochre / brick instead of the bright defaults; "info" is grey, not blue
+greenColor = "#3E7A4F"
+greenBackgroundColor = "#EBF0E8"
+greenTextColor = "#2F5E3C"
+yellowColor = "#9A6B1F"
+yellowBackgroundColor = "#F5EEDD"
+yellowTextColor = "#6E4D16"
+orangeColor = "#9A6B1F"
+orangeBackgroundColor = "#F5EEDD"
+orangeTextColor = "#6E4D16"
+redColor = "#A33A2C"
+redBackgroundColor = "#F5E5E1"
+redTextColor = "#842E23"
+blueColor = "#5E6670"
+blueBackgroundColor = "#ECEBE7"
+blueTextColor = "#3E454D"
+
+# Charts: actual in black, naive grey, SARIMA ochre, XGBoost brick
+chartCategoricalColors = ["#222222", "#9E9E9E", "#B07A3B", "#A33A2C"]
+
+# Body text IBM Plex Sans (SIL OFL 1.1, app/static/fonts/LICENSE.txt), headings Streamlit's bundled serif
+font = "IBM Plex Sans, sans-serif"
+headingFont = "serif"
+codeFont = "monospace"
+baseFontSize = 15
+headingFontSizes = ["1.9rem", "1.3rem", "1.1rem", "1rem", "0.95rem", "0.9rem"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.7rem"
+metricValueFontWeight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-Regular.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-Medium.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-SemiBold.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-SemiBold.woff2"
+weight = 700
